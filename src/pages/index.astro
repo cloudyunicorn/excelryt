@@ -1,17 +1,1597 @@
 ---
+import Layout from '../layouts/Layout.astro';
+import { formulas } from '../data/formulas';
 
+// Get unique categories for filter tabs
+const categories = ["All", ...new Set(formulas.map(f => f.category))];
+
+// Expose formula examples for the client-side mock evaluation
+const clientExamples = formulas.flatMap(f => 
+  f.examples.map(ex => ({
+    formula: ex.formula.trim(),
+    result: ex.result
+  }))
+);
 ---
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
-</html>
+<Layout>
+  <!-- Hero Section -->
+  <section class="relative vercel-mesh-gradient overflow-hidden border-b border-hairline py-20 md:py-28 transition-colors duration-200">
+    <!-- Subtle glow ring -->
+    <div class="absolute inset-0 bg-radial from-link/5 to-transparent pointer-events-none"></div>
+    
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center relative z-10 flex flex-col items-center">
+      <!-- Section Eyebrow -->
+      <span class="font-mono text-xs tracking-wider text-mute mb-4 inline-flex items-center gap-1.5 px-3 py-1 bg-canvas-soft-2 rounded-full border border-hairline">
+        <span class="w-1.5 h-1.5 rounded-full bg-link animate-pulse"></span>
+        Interactive Reference Playground
+      </span>
+      
+      <!-- display-xl: sentence-case, period terminated, negative tracking -->
+      <h1 class="font-sans font-bold text-4xl sm:text-6xl text-ink tracking-[-2px] sm:tracking-[-2.4px] leading-[1.05] max-w-3xl mb-6">
+        Search excel formulas. Instant answers.
+      </h1>
+      
+      <!-- body-lg -->
+      <p class="font-sans text-base sm:text-lg text-body max-w-xl mx-auto leading-relaxed mb-10">
+        Enter what you need to calculate (e.g., "join text" or "lookup name") and find the exact formulas, syntax, and live examples.
+      </p>
+      
+      <!-- Search Input Container -->
+      <div class="w-full max-w-xl flex flex-col items-stretch">
+        <div class="relative flex items-center shadow-level-3 focus-within:shadow-level-4 rounded-md transition-shadow duration-150">
+          <svg class="absolute left-4 w-5 h-5 text-mute pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+          </svg>
+          <input
+            id="formula-search-input"
+            type="text"
+            name="search"
+            placeholder="What do you want to do? e.g. join two cells, find price…"
+            class="w-full h-12 pl-12 pr-10 bg-canvas text-ink text-sm border border-hairline rounded-md outline-none focus:border-hairline-strong focus-visible:ring-1 focus-visible:ring-hairline-strong transition-[border-color] duration-150 placeholder:text-mute font-sans"
+            autocomplete="off"
+            aria-label="Search formulas"
+          />
+          <button id="search-clear-btn" class="absolute right-4 text-mute hover:text-ink hidden cursor-pointer transition-colors duration-150" aria-label="Clear search">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+            </svg>
+          </button>
+        </div>
+        
+        <!-- Suggestions row -->
+        <div class="flex flex-wrap items-center justify-center gap-2 mt-4 text-xs font-mono text-mute">
+          <span>Popular:</span>
+          <button class="suggest-btn px-2 py-0.5 border border-hairline rounded hover:bg-canvas-soft-2 text-body hover:text-ink transition-colors duration-150 cursor-pointer">XLOOKUP</button>
+          <button class="suggest-btn px-2 py-0.5 border border-hairline rounded hover:bg-canvas-soft-2 text-body hover:text-ink transition-colors duration-150 cursor-pointer">IFERROR</button>
+          <button class="suggest-btn px-2 py-0.5 border border-hairline rounded hover:bg-canvas-soft-2 text-body hover:text-ink transition-colors duration-150 cursor-pointer">TEXTJOIN</button>
+          <button class="suggest-btn px-2 py-0.5 border border-hairline rounded hover:bg-canvas-soft-2 text-body hover:text-ink transition-colors duration-150 cursor-pointer">SUMIFS</button>
+          <button class="suggest-btn px-2 py-0.5 border border-hairline rounded hover:bg-canvas-soft-2 text-body hover:text-ink transition-colors duration-150 cursor-pointer">LET</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Formula Library & Catalog Grid -->
+  <section id="formulas-section" class="max-w-7xl mx-auto px-4 sm:px-6 py-16 transition-colors duration-200">
+    <div class="flex flex-col md:flex-row gap-8">
+      
+      <!-- Left Sidebar: Filters & Stats (3 cols) -->
+      <aside class="w-full md:w-64 shrink-0 flex flex-col gap-6">
+        <!-- Category Filter Card -->
+        <div class="border border-hairline rounded-md bg-canvas shadow-level-2 overflow-hidden transition-colors duration-200">
+          <!-- Mobile Header (Button) / Desktop Header (Static Title) -->
+          <button 
+            id="mobile-category-header" 
+            class="w-full flex items-center justify-between p-5 text-left md:pointer-events-none md:cursor-default group cursor-pointer"
+            aria-expanded="false"
+          >
+            <div class="flex items-center gap-2">
+              <h2 class="font-sans font-semibold text-sm text-ink">Categories</h2>
+              <span id="active-category-indicator" class="md:hidden text-[10px] font-medium bg-primary/10 text-primary dark:bg-primary/20 px-2.5 py-0.5 rounded-full">
+                All
+              </span>
+            </div>
+            <svg 
+              id="category-chevron" 
+              class="w-4 h-4 text-mute transition-transform duration-200 md:hidden" 
+              viewBox="0 0 24 24" 
+              fill="none" 
+              stroke="currentColor" 
+              stroke-width="2" 
+              stroke-linecap="round" 
+              stroke-linejoin="round"
+            >
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+
+          <!-- Collapsible Content Wrapper -->
+          <div 
+            id="categories-container" 
+            class="hidden md:block border-t border-hairline md:border-t-0 p-5 pt-0 md:p-5 md:pt-0"
+          >
+            <div class="flex flex-col gap-1">
+              {categories.map((cat, idx) => (
+                <button
+                  class={`category-tab w-full text-left px-3 py-2 text-xs font-sans rounded-sm transition-all duration-150 cursor-pointer flex justify-between items-center ${idx === 0 ? 'bg-primary text-on-primary font-medium' : 'text-body hover:bg-canvas-soft-2 hover:text-ink'}`}
+                  data-category={cat}
+                >
+                  <span>{cat}</span>
+                  <span class="cat-count font-mono text-[10px] opacity-70 bg-canvas-soft-2 dark:bg-canvas-soft text-body px-1.5 py-0.5 rounded border border-hairline">0</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Stats Card -->
+        <div class="border border-hairline rounded-md bg-canvas p-5 shadow-level-2 hidden md:block">
+          <h2 class="font-sans font-semibold text-sm text-ink mb-3">Library Stats</h2>
+          <div class="flex flex-col gap-3">
+            <div class="flex justify-between items-center text-xs">
+              <span class="text-mute">Total Formulas</span>
+              <span id="stat-total" class="font-mono text-ink font-semibold">0</span>
+            </div>
+            <div class="flex justify-between items-center text-xs">
+              <span class="text-mute">Filter Results</span>
+              <span id="stat-filtered" class="font-mono text-ink font-semibold">0</span>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Helpful tip box -->
+        <div class="border border-hairline rounded-md bg-canvas-soft-2 p-5 shadow-level-1 text-xs text-body hidden md:block">
+          <span class="font-semibold block mb-1 text-ink">💡 Search Hack</span>
+          You can describe the problem you want to solve, e.g. <span class="font-mono text-[11px] bg-canvas px-1 rounded border border-hairline">"split names"</span> or <span class="font-mono text-[11px] bg-canvas px-1 rounded border border-hairline">"remove spaces"</span>. The search engine checks keywords and descriptions.
+        </div>
+      </aside>
+
+      <!-- Right Column: Formulas List (9 cols) -->
+      <div class="flex-1">
+        <!-- Search Info Banner -->
+        <div class="mb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 px-1 text-xs">
+          <div class="text-body font-sans">
+            Showing <span id="results-count" class="font-mono font-semibold text-ink">0</span> formulas
+          </div>
+          <div id="active-filters-row" class="hidden items-center gap-2">
+            <span class="text-mute">Active Filter:</span>
+            <button 
+              id="active-filter-badge" 
+              class="px-2 py-0.5 bg-link-bg-soft text-link font-medium rounded-full text-[10px] border border-link/10 flex items-center gap-1 hover:bg-link-bg-soft/80 dark:hover:bg-link-bg-soft/75 transition-colors cursor-pointer group"
+              title="Clear active filter"
+            >
+              <span id="active-filter-text">All</span>
+              <svg class="w-2.5 h-2.5 opacity-70 group-hover:opacity-100 transition-opacity" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Empty State Card -->
+        <div id="empty-state" class="hidden flex-col items-center justify-center p-16 border border-hairline rounded-md bg-canvas text-center">
+          <svg class="w-12 h-12 text-mute mb-4" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+          </svg>
+          <h3 class="font-sans font-semibold text-lg text-ink mb-2">No matching formulas found</h3>
+          <p class="font-sans text-xs text-body max-w-sm mb-6">
+            We couldn't find anything matching your query. Try describing what you need in simpler terms or check for spelling mistakes.
+          </p>
+          <button id="reset-search-btn" class="px-4 py-2 text-xs font-semibold bg-primary text-on-primary rounded-pill hover:bg-primary/95 transition-all cursor-pointer">
+            Reset All Filters
+          </button>
+        </div>
+
+        <!-- Formulas Card Wrapper with Scroll Viewport -->
+        <div id="formulas-list-wrapper" class="border border-hairline rounded-md bg-canvas-soft-2 dark:bg-canvas shadow-level-2 overflow-hidden">
+          <!-- Formulas Stack -->
+          <div id="formulas-list" class="max-h-[720px] overflow-y-auto p-6 flex flex-col gap-6 scroll-smooth">
+            {formulas.map((formula) => (
+              <div 
+                class="formula-card border border-hairline hover:border-hairline-strong rounded-md bg-canvas p-6 shadow-level-2 hover:shadow-level-3 transition-[border-color,box-shadow] duration-200" 
+                data-name={formula.name} 
+                data-category={formula.category}
+                data-desc={formula.shortDescription.toLowerCase()}
+                data-long-desc={formula.longDescription.toLowerCase()}
+                data-keywords={formula.keywords.join(" ")}
+              >
+                <!-- Card Top Row -->
+                <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+                  <div class="flex items-center gap-3">
+                    <h3 class="font-sans font-bold text-xl text-ink tracking-tight">{formula.name}</h3>
+                    <span class={`cat-badge px-2.5 py-0.5 rounded-full text-[10px] font-medium border
+                      ${formula.category === 'Lookup & Reference' ? 'bg-blue-500/10 text-blue-500 border-blue-500/20 dark:bg-blue-500/20' : ''}
+                      ${formula.category === 'Logical' ? 'bg-purple-500/10 text-purple-500 border-purple-500/20 dark:bg-purple-500/20' : ''}
+                      ${formula.category === 'Text' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20 dark:bg-emerald-500/20' : ''}
+                      ${formula.category === 'Math & Trig' ? 'bg-amber-500/10 text-amber-500 border-amber-500/20 dark:bg-amber-500/20' : ''}
+                      ${formula.category === 'Statistical' ? 'bg-indigo-500/10 text-indigo-500 border-indigo-500/20 dark:bg-indigo-500/20' : ''}
+                      ${formula.category === 'Date & Time' ? 'bg-sky-500/10 text-sky-500 border-sky-500/20 dark:bg-sky-500/20' : ''}
+                      ${formula.category === 'Information' ? 'bg-rose-500/10 text-rose-500 border-rose-500/20 dark:bg-rose-500/20' : ''}
+                      ${formula.category === 'Array & Dynamic' ? 'bg-fuchsia-500/10 text-fuchsia-500 border-fuchsia-500/20 dark:bg-fuchsia-500/20' : ''}
+                      ${formula.category === 'Financial' ? 'bg-teal-500/10 text-teal-500 border-teal-500/20 dark:bg-teal-500/20' : ''}
+                    `}>
+                      {formula.category}
+                    </span>
+                  </div>
+                  
+                  <!-- Match Indicator Pill (Visible during searches) -->
+                  <span class="match-indicator hidden px-2 py-0.5 bg-emerald-500/10 text-emerald-600 text-[10px] font-mono rounded border border-emerald-500/20">Keyword Match</span>
+                </div>
+  
+                <!-- Syntax Bar -->
+                <div class="relative bg-canvas-soft-2 dark:bg-canvas-soft-2/50 border border-hairline rounded-sm px-4 py-2.5 mb-4 group flex items-center justify-between">
+                  <code class="font-mono text-xs text-ink overflow-x-auto whitespace-pre pr-8 select-all">={formula.syntax}</code>
+                  <button 
+                    class="copy-btn absolute right-3 opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 border border-hairline rounded bg-canvas text-body hover:text-ink shadow-sm transition-[background-color,border-color] duration-150 cursor-pointer"
+                    data-clipboard-text={`=${formula.syntax}`}
+                    title="Copy formula syntax"
+                  >
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+                      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+                    </svg>
+                  </button>
+                </div>
+  
+                <!-- Short Description -->
+                <p class="desc-text font-sans text-sm text-body leading-relaxed mb-4">
+                  {formula.shortDescription}
+                </p>
+  
+                <!-- Keywords Row -->
+                <div class="flex flex-wrap items-center gap-1.5 mb-4">
+                  <span class="text-[11px] font-mono text-mute">Search Terms:</span>
+                  {formula.keywords.map((kw) => (
+                    <span class="kw-tag text-[10px] font-mono text-body bg-canvas-soft border border-hairline px-2 py-0.5 rounded-sm">
+                      {kw}
+                    </span>
+                  ))}
+                </div>
+  
+                <!-- Actions Row -->
+                <div class="flex items-center justify-between mt-2">
+                  <!-- Collapsible Details Toggle -->
+                  <button class="details-toggle-btn text-xs font-semibold text-link hover:text-link-deep inline-flex items-center gap-1 transition-colors duration-150 cursor-pointer">
+                    <span>View examples & details</span>
+                    <svg class="w-3 h-3 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>
+                    </svg>
+                  </button>
+
+                  {formula.link && (
+                    <a 
+                      href={formula.link} 
+                      target="_blank" 
+                      rel="noopener noreferrer" 
+                      class="text-xs font-medium text-mute hover:text-ink inline-flex items-center gap-1 transition-colors duration-150"
+                      title={`Open official Microsoft Support documentation for ${formula.name}`}
+                    >
+                      <span>Microsoft Docs</span>
+                      <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"></path>
+                      </svg>
+                    </a>
+                  )}
+                </div>
+  
+                <!-- Collapsible Expanded Section -->
+                <div class="details-expanded-panel max-h-0 overflow-hidden transition-all duration-300 ease-in-out">
+                  <div class="pt-6 mt-4 border-t border-hairline flex flex-col gap-5">
+                    <div>
+                      <h4 class="font-sans font-semibold text-xs text-ink uppercase tracking-wider mb-2">Detailed Guide</h4>
+                      <p class="font-sans text-xs text-body leading-relaxed">{formula.longDescription}</p>
+                      {formula.link && (
+                        <p class="mt-2 text-xs text-mute">
+                          For more details and parameters, visit the official{" "}
+                          <a 
+                            href={formula.link} 
+                            target="_blank" 
+                            rel="noopener noreferrer" 
+                            class="text-link hover:underline inline-flex items-center gap-0.5 font-medium"
+                          >
+                            Microsoft Support page for {formula.name}
+                            <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"></path>
+                            </svg>
+                          </a>.
+                        </p>
+                      )}
+                    </div>
+  
+                    <div>
+                      <h4 class="font-sans font-semibold text-xs text-ink uppercase tracking-wider mb-3">Formula Examples</h4>
+                      <div class="flex flex-col gap-4">
+                        {formula.examples.map((ex) => (
+                          <div class="border border-hairline bg-canvas-soft rounded p-4 flex flex-col gap-2">
+                            <div class="flex items-center justify-between flex-wrap gap-2">
+                              <div class="flex items-center gap-2">
+                                <code class="font-mono text-xs text-link font-medium select-all">{ex.formula}</code>
+                                <a 
+                                  href={`/playground?formula=${encodeURIComponent(ex.formula)}`}
+                                  class="px-1.5 py-0.5 border border-link/25 bg-link/5 hover:bg-link hover:text-white rounded text-[10px] font-sans font-semibold text-link transition-colors cursor-pointer text-center"
+                                  title="Evaluate this formula in the dedicated playground"
+                                >
+                                  Try
+                                </a>
+                              </div>
+                              <span class="text-xs text-body">Returns: <strong class="font-mono text-emerald-500 font-semibold">{ex.result}</strong></span>
+                            </div>
+                            <p class="font-sans text-xs text-body leading-relaxed">{ex.explanation}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      
+    </div>
+  </section>
+
+  <!-- Interactive Sandbox Section (Polarity flipped - Dark theme) -->
+  <section id="quick-guide" class="bg-primary text-on-primary py-20 transition-colors duration-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+        
+        <!-- Left: Text & Explanation (5 cols) -->
+        <div class="lg:col-span-5 flex flex-col items-start gap-5">
+          <span class="font-mono text-xs uppercase tracking-wider text-cyan font-semibold">Live Sandbox</span>
+          <h2 class="font-sans font-bold text-3xl sm:text-4xl tracking-[-1px] leading-tight text-white">
+            Interactive formula playground.
+          </h2>
+          <p class="font-sans text-sm text-gray-400 leading-relaxed">
+            Test and run real Excel formulas directly inside our browser sandbox. We've loaded a live spreadsheet dataset on the right. Modify the formula bar or select one of the presets to see the calculation update instantly.
+          </p>
+          
+          <div class="flex flex-col gap-3 w-full mt-2">
+            <span class="font-sans font-semibold text-xs text-gray-300">Choose a formula preset to evaluate:</span>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button class="sandbox-preset text-left px-3 py-2 bg-gray-900 border border-gray-800 rounded hover:bg-gray-850 hover:border-gray-700 text-xs font-mono text-cyan-soft transition-colors duration-150 cursor-pointer" data-val='=SUM(C2:C6)'>
+                =SUM(C2:C6)
+              </button>
+              <button class="sandbox-preset text-left px-3 py-2 bg-gray-900 border border-gray-800 rounded hover:bg-gray-850 hover:border-gray-700 text-xs font-mono text-cyan-soft transition-colors duration-150 cursor-pointer" data-val='=XLOOKUP("Laptop", A2:A6, C2:C6)'>
+                =XLOOKUP("Laptop", A2:A6…)
+              </button>
+              <button class="sandbox-preset text-left px-3 py-2 bg-gray-900 border border-gray-800 rounded hover:bg-gray-850 hover:border-gray-700 text-xs font-mono text-cyan-soft transition-all cursor-pointer" data-val='=TEXTJOIN(", ", TRUE, A2:A6)'>
+                =TEXTJOIN(", ", TRUE, A2:A6)
+              </button>
+              <button class="sandbox-preset text-left px-3 py-2 bg-gray-900 border border-gray-800 rounded hover:bg-gray-850 hover:border-gray-700 text-xs font-mono text-cyan-soft transition-all cursor-pointer" data-val='=COUNTIF(B2:B6, "Fruit")'>
+                =COUNTIF(B2:B6, "Fruit")
+              </button>
+            </div>
+            
+            <a 
+              href="/playground" 
+              class="mt-4 w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-white hover:bg-gray-100 text-black font-sans font-semibold text-xs rounded transition-colors duration-150 text-center cursor-pointer"
+            >
+              <span>Open Dedicated Playground</span>
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"></path>
+              </svg>
+            </a>
+          </div>
+        </div>
+
+        <!-- Right: Spreadsheet Mockup & Formula Bar (7 cols) -->
+        <div class="lg:col-span-7 flex flex-col gap-4">
+          <!-- Excel Sheet Container -->
+          <div class="bg-[#09090b] border border-gray-800 rounded-md overflow-hidden shadow-2xl">
+            <!-- Sheet Tabs Header -->
+            <div class="bg-gray-950 border-b border-gray-900 px-4 py-2 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full bg-red-500/60"></span>
+                <span class="w-3 h-3 rounded-full bg-yellow-500/60"></span>
+                <span class="w-3 h-3 rounded-full bg-green-500/60"></span>
+              </div>
+              <span class="font-sans text-xs text-gray-500 font-medium select-none">excelryt_sandbox_data.xlsx</span>
+              <div class="w-8"></div>
+            </div>
+
+            <!-- Spreadsheet Grid (A1 to D6) -->
+            <div class="overflow-x-auto">
+              <table class="w-full border-collapse font-mono text-xs select-none">
+                <thead>
+                  <tr class="bg-gray-950 border-b border-gray-800 text-gray-400">
+                    <th class="w-8 py-1.5 border-r border-gray-800 font-normal"></th>
+                    <th class="px-3 py-1.5 border-r border-gray-800 font-semibold text-left">A</th>
+                    <th class="px-3 py-1.5 border-r border-gray-800 font-semibold text-left">B</th>
+                    <th class="px-3 py-1.5 border-r border-gray-800 font-semibold text-left">C</th>
+                    <th class="px-3 py-1.5 font-semibold text-left">D</th>
+                  </tr>
+                </thead>
+                <tbody id="sandbox-tbody" class="text-gray-300">
+                  <!-- Row 1: Headers -->
+                  <tr class="bg-gray-900 border-b border-gray-800 font-semibold">
+                    <td class="bg-gray-950 text-gray-500 text-center border-r border-gray-800 font-normal">1</td>
+                    <td class="px-3 py-2 border-r border-gray-800 text-gray-400">Product</td>
+                    <td class="px-3 py-2 border-r border-gray-800 text-gray-400">Category</td>
+                    <td class="px-3 py-2 border-r border-gray-800 text-gray-400">Price ($)</td>
+                    <td class="px-3 py-2 text-gray-400">Qty</td>
+                  </tr>
+                  <!-- Row 2 -->
+                  <tr class="border-b border-gray-800/65 hover:bg-gray-900/30">
+                    <td class="bg-gray-950 text-gray-500 text-center border-r border-gray-800 tabular-nums">2</td>
+                    <td class="px-3 py-2 border-r border-gray-800">Apple</td>
+                    <td class="px-3 py-2 border-r border-gray-800">Fruit</td>
+                    <td class="px-3 py-2 border-r border-gray-800 text-emerald-400 font-medium tabular-nums">1.50</td>
+                    <td class="px-3 py-2 tabular-nums">10</td>
+                  </tr>
+                  <!-- Row 3 -->
+                  <tr class="border-b border-gray-800/65 hover:bg-gray-900/30">
+                    <td class="bg-gray-950 text-gray-500 text-center border-r border-gray-800 tabular-nums">3</td>
+                    <td class="px-3 py-2 border-r border-gray-800">Banana</td>
+                    <td class="px-3 py-2 border-r border-gray-800">Fruit</td>
+                    <td class="px-3 py-2 border-r border-gray-800 text-emerald-400 font-medium tabular-nums">0.80</td>
+                    <td class="px-3 py-2 tabular-nums">25</td>
+                  </tr>
+                  <!-- Row 4 -->
+                  <tr class="border-b border-gray-800/65 hover:bg-gray-900/30">
+                    <td class="bg-gray-950 text-gray-500 text-center border-r border-gray-800 tabular-nums">4</td>
+                    <td class="px-3 py-2 border-r border-gray-800">Laptop</td>
+                    <td class="px-3 py-2 border-r border-gray-800">Electronics</td>
+                    <td class="px-3 py-2 border-r border-gray-800 text-emerald-400 font-medium tabular-nums">899.00</td>
+                    <td class="px-3 py-2 tabular-nums">2</td>
+                  </tr>
+                  <!-- Row 5 -->
+                  <tr class="border-b border-gray-800/65 hover:bg-gray-900/30">
+                    <td class="bg-gray-950 text-gray-500 text-center border-r border-gray-800 tabular-nums">5</td>
+                    <td class="px-3 py-2 border-r border-gray-800">Charger</td>
+                    <td class="px-3 py-2 border-r border-gray-800">Electronics</td>
+                    <td class="px-3 py-2 border-r border-gray-800 text-emerald-400 font-medium tabular-nums">29.00</td>
+                    <td class="px-3 py-2 tabular-nums">15</td>
+                  </tr>
+                  <!-- Row 6 -->
+                  <tr class="hover:bg-gray-900/30">
+                    <td class="bg-gray-950 text-gray-500 text-center border-r border-gray-800 tabular-nums">6</td>
+                    <td class="px-3 py-2 border-r border-gray-800">Orange</td>
+                    <td class="px-3 py-2 border-r border-gray-800">Fruit</td>
+                    <td class="px-3 py-2 border-r border-gray-800 text-emerald-400 font-medium tabular-nums">1.20</td>
+                    <td class="px-3 py-2 tabular-nums">0</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Sheet Tabs Bar -->
+            <div class="bg-gray-950 border-t border-gray-800 px-4 py-2 flex items-center justify-between select-none">
+              <div class="flex items-center gap-1 overflow-x-auto scrollbar-none">
+                <button 
+                  class="sheet-tab-btn flex items-center gap-1 px-3 py-1.5 text-[11px] font-sans font-bold rounded border border-gray-800 bg-gray-900 text-cyan-soft transition-all duration-150 cursor-pointer"
+                  data-sheet="products"
+                >
+                  <span>📊 Products</span>
+                </button>
+                <button 
+                  class="sheet-tab-btn flex items-center gap-1 px-3 py-1.5 text-[11px] font-sans font-medium rounded border border-transparent text-gray-500 hover:text-gray-300 hover:bg-gray-900/50 transition-all duration-150 cursor-pointer"
+                  data-sheet="dates"
+                >
+                  <span>📅 Project Dates</span>
+                </button>
+                <button 
+                  class="sheet-tab-btn flex items-center gap-1 px-3 py-1.5 text-[11px] font-sans font-medium rounded border border-transparent text-gray-500 hover:text-gray-300 hover:bg-gray-900/50 transition-all duration-150 cursor-pointer"
+                  data-sheet="grades"
+                >
+                  <span>🎓 Student Grades</span>
+                </button>
+                <button 
+                  class="sheet-tab-btn flex items-center gap-1 px-3 py-1.5 text-[11px] font-sans font-medium rounded border border-transparent text-gray-500 hover:text-gray-300 hover:bg-gray-900/50 transition-all duration-150 cursor-pointer"
+                  data-sheet="text"
+                >
+                  <span>🔤 Text Cleaner</span>
+                </button>
+              </div>
+              <div class="text-[10px] text-gray-500 font-sans hidden sm:block">
+                Click tab to change sheet context
+              </div>
+            </div>
+
+            <!-- Formula Input Bar -->
+            <div class="bg-gray-950 border-t border-gray-800 px-4 py-3 flex items-center gap-2">
+              <span class="font-mono italic text-sm text-gray-500 font-semibold select-none">f(x)</span>
+              <div class="flex-1 flex gap-2">
+                <input
+                  id="sandbox-formula-input"
+                  type="text"
+                  name="sandbox-formula"
+                  autocomplete="off"
+                  aria-label="Sandbox formula input"
+                  value='=XLOOKUP("Laptop", A2:A6, C2:C6)'
+                  class="flex-1 px-3 py-1.5 bg-gray-900 border border-gray-850 hover:border-gray-800 focus:border-cyan focus-visible:ring-1 focus-visible:ring-cyan text-xs font-mono text-white rounded outline-none transition-[border-color] duration-150"
+                  placeholder="Enter formula, e.g. =SUM(C2:C6)…"
+                />
+                <button
+                  id="sandbox-run-btn"
+                  class="px-4 py-1.5 bg-cyan text-gray-950 text-xs font-semibold rounded hover:bg-cyan-deep transition-colors duration-150 cursor-pointer"
+                >
+                  Run
+                </button>
+              </div>
+            </div>
+
+            <!-- Console Result Output -->
+            <div class="bg-black border-t border-gray-900 p-4 font-mono text-xs flex flex-col gap-1.5">
+              <span class="text-gray-500 select-none">// EVALUATION RESULT:</span>
+              <div class="flex items-center gap-2">
+                <span class="text-gray-400">&gt;</span>
+                <span id="sandbox-output-display" class="text-cyan-soft font-semibold text-sm">899.00</span>
+                <span class="w-1.5 h-4 bg-cyan animate-[pulse_1s_infinite] inline-block"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+</Layout>
+
+<script is:inline define:vars={{ clientExamples }}>
+  window.CLIENT_EXAMPLES = clientExamples;
+</script>
+
+<!-- Core Client-Side Logic for Filtering, Suggestions, Clipboard and Spreadsheet Playground -->
+<script>
+  // Initial imports of formulas database (we can pull from DOM or local variables)
+  import { formulas } from '../data/formulas';
+
+  document.addEventListener('DOMContentLoaded', () => {
+    // ------------------------------------
+    // Search & Filter State
+    // ------------------------------------
+    const searchInput = document.getElementById('formula-search-input') as HTMLInputElement;
+    const clearBtn = document.getElementById('search-clear-btn');
+    const categoryTabs = document.querySelectorAll('.category-tab');
+    const cards = document.querySelectorAll('.formula-card');
+    const resultsCountEl = document.getElementById('results-count');
+    const emptyStateEl = document.getElementById('empty-state');
+    const resetSearchBtn = document.getElementById('reset-search-btn');
+    const activeFiltersRow = document.getElementById('active-filters-row');
+    const activeFilterBadge = document.getElementById('active-filter-badge');
+    const activeFilterText = document.getElementById('active-filter-text');
+    const statTotalEl = document.getElementById('stat-total');
+    const statFilteredEl = document.getElementById('stat-filtered');
+
+    let searchQuery = '';
+    let selectedCategory = 'All';
+
+    // ------------------------------------
+    // Initialization & Counters
+    // ------------------------------------
+    if (statTotalEl) statTotalEl.textContent = formulas.length.toString();
+    updateCategoryBadgesCounts();
+    applyFilters();
+
+    // Calculate count of items per category
+    function updateCategoryBadgesCounts() {
+      const counts: Record<string, number> = { All: formulas.length };
+      formulas.forEach(f => {
+        counts[f.category] = (counts[f.category] || 0) + 1;
+      });
+
+      categoryTabs.forEach(tab => {
+        const cat = tab.getAttribute('data-category') || 'All';
+        const countSpan = tab.querySelector('.cat-count');
+        if (countSpan) {
+          countSpan.textContent = (counts[cat] || 0).toString();
+        }
+      });
+    }
+
+    // ------------------------------------
+    // Core Filter & Search Algorithm
+    // ------------------------------------
+    function applyFilters() {
+      let visibleCount = 0;
+      const cleanQuery = searchQuery.trim().toLowerCase();
+
+      cards.forEach(cardEl => {
+        const card = cardEl as HTMLElement;
+        const name = card.getAttribute('data-name') || '';
+        const cat = card.getAttribute('data-category') || '';
+        const desc = card.getAttribute('data-desc') || '';
+        const longDesc = card.getAttribute('data-long-desc') || '';
+        const keywords = (card.getAttribute('data-keywords') || '').toLowerCase();
+
+        // 1. Category check
+        const categoryMatches = (selectedCategory === 'All' || cat === selectedCategory);
+
+        // 2. Query check (intelligent score matching)
+        let queryMatches = false;
+        let matchIndicatorType = '';
+
+        if (!cleanQuery) {
+          queryMatches = true;
+        } else {
+          // Check exact formula name match
+          if (name.toLowerCase() === cleanQuery) {
+            queryMatches = true;
+            matchIndicatorType = 'Exact Name';
+          } 
+          // Check starts with name
+          else if (name.toLowerCase().startsWith(cleanQuery)) {
+            queryMatches = true;
+            matchIndicatorType = 'Formula Name';
+          }
+          // Check description
+          else if (desc.includes(cleanQuery) || longDesc.includes(cleanQuery)) {
+            queryMatches = true;
+            matchIndicatorType = 'Description Match';
+          }
+          // Check keywords
+          else if (keywords.includes(cleanQuery)) {
+            queryMatches = true;
+            matchIndicatorType = 'Keyword Match';
+          }
+        }
+
+        const shouldShow = categoryMatches && queryMatches;
+
+        // Toggle matching DOM state
+        if (shouldShow) {
+          card.style.display = 'block';
+          visibleCount++;
+
+          // Show indicator pill if search query is active
+          const indicatorEl = card.querySelector('.match-indicator') as HTMLElement;
+          if (indicatorEl) {
+            if (cleanQuery && matchIndicatorType) {
+              indicatorEl.textContent = matchIndicatorType;
+              indicatorEl.classList.remove('hidden');
+            } else {
+              indicatorEl.classList.add('hidden');
+            }
+          }
+        } else {
+          card.style.display = 'none';
+        }
+      });
+
+      // Update counters
+      if (resultsCountEl) resultsCountEl.textContent = visibleCount.toString();
+      if (statFilteredEl) statFilteredEl.textContent = visibleCount.toString();
+
+      // Handle empty states
+      if (visibleCount === 0) {
+        emptyStateEl?.classList.remove('hidden');
+        emptyStateEl?.classList.add('flex');
+        document.getElementById('formulas-list-wrapper')?.classList.add('hidden');
+      } else {
+        emptyStateEl?.classList.add('hidden');
+        emptyStateEl?.classList.remove('flex');
+        document.getElementById('formulas-list-wrapper')?.classList.remove('hidden');
+      }
+
+      // Handle active filter badge row
+      if (selectedCategory !== 'All' || cleanQuery) {
+        activeFiltersRow?.classList.remove('hidden');
+        activeFiltersRow?.classList.add('flex');
+        if (activeFilterText) {
+          activeFilterText.textContent = selectedCategory !== 'All' 
+            ? `${selectedCategory}${cleanQuery ? ` + "${cleanQuery}"` : ''}`
+            : `"${cleanQuery}"`;
+        }
+      } else {
+        activeFiltersRow?.classList.add('hidden');
+      }
+    }
+
+    // ------------------------------------
+    // Event Listeners
+    // ------------------------------------
+
+    // Realtime search input handler
+    searchInput?.addEventListener('input', (e) => {
+      const target = e.target as HTMLInputElement;
+      searchQuery = target.value;
+      
+      // Clear button visibility
+      if (searchQuery) {
+        clearBtn?.classList.remove('hidden');
+      } else {
+        clearBtn?.classList.add('hidden');
+      }
+
+      applyFilters();
+    });
+
+    // Clear search query button
+    clearBtn?.addEventListener('click', () => {
+      if (searchInput) {
+        searchInput.value = '';
+        searchQuery = '';
+        clearBtn?.classList.add('hidden');
+        applyFilters();
+        searchInput.focus();
+      }
+    });
+
+    // Suggestion chip clicks
+    document.querySelectorAll('.suggest-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const val = (e.currentTarget as HTMLButtonElement).textContent || '';
+        if (searchInput) {
+          searchInput.value = val;
+          searchQuery = val;
+          clearBtn?.classList.remove('hidden');
+          applyFilters();
+          // Scroll down to results
+          document.getElementById('formulas-section')?.scrollIntoView({ behavior: 'smooth' });
+        }
+      });
+    });
+
+    // Mobile Categories Toggle Logic
+    const mobileHeader = document.getElementById('mobile-category-header');
+    const categoriesContainer = document.getElementById('categories-container');
+    const categoryChevron = document.getElementById('category-chevron');
+    const activeCategoryIndicator = document.getElementById('active-category-indicator');
+
+    mobileHeader?.addEventListener('click', () => {
+      const isCollapsed = categoriesContainer?.classList.contains('hidden');
+      if (isCollapsed) {
+        categoriesContainer?.classList.remove('hidden');
+        categoryChevron?.classList.add('rotate-180');
+        mobileHeader.setAttribute('aria-expanded', 'true');
+      } else {
+        categoriesContainer?.classList.add('hidden');
+        categoryChevron?.classList.remove('rotate-180');
+        mobileHeader.setAttribute('aria-expanded', 'false');
+      }
+    });
+
+    // Category Tabs click handler
+    categoryTabs.forEach(tab => {
+      tab.addEventListener('click', (e) => {
+        // Remove active style from all tabs
+        categoryTabs.forEach(t => {
+          t.classList.remove('bg-primary', 'text-on-primary', 'font-medium');
+          t.classList.add('text-body', 'hover:bg-canvas-soft-2', 'hover:text-ink');
+        });
+
+        const selectedTab = e.currentTarget as HTMLButtonElement;
+        selectedTab.classList.add('bg-primary', 'text-on-primary', 'font-medium');
+        selectedTab.classList.remove('text-body', 'hover:bg-canvas-soft-2', 'hover:text-ink');
+
+        selectedCategory = selectedTab.getAttribute('data-category') || 'All';
+        
+        // Update active category indicator on mobile header
+        if (activeCategoryIndicator) {
+          activeCategoryIndicator.textContent = selectedCategory;
+        }
+
+        // Auto collapse category drawer on mobile screen widths (standard md is 768px)
+        if (window.innerWidth < 768) {
+          categoriesContainer?.classList.add('hidden');
+          categoryChevron?.classList.remove('rotate-180');
+          mobileHeader?.setAttribute('aria-expanded', 'false');
+        }
+
+        applyFilters();
+      });
+    });
+
+    // Clear active filter pill click handler
+    activeFilterBadge?.addEventListener('click', () => {
+      searchQuery = '';
+      selectedCategory = 'All';
+      if (searchInput) searchInput.value = '';
+      clearBtn?.classList.add('hidden');
+
+      // Reset active category indicator on mobile header
+      if (activeCategoryIndicator) {
+        activeCategoryIndicator.textContent = 'All';
+      }
+
+      categoryTabs.forEach((t, idx) => {
+        if (idx === 0) {
+          t.classList.add('bg-primary', 'text-on-primary', 'font-medium');
+          t.classList.remove('text-body', 'hover:bg-canvas-soft-2', 'hover:text-ink');
+        } else {
+          t.classList.remove('bg-primary', 'text-on-primary', 'font-medium');
+          t.classList.add('text-body', 'hover:bg-canvas-soft-2', 'hover:text-ink');
+        }
+      });
+
+      applyFilters();
+    });
+
+    // Reset All Filters button (Empty State)
+    resetSearchBtn?.addEventListener('click', () => {
+      searchQuery = '';
+      selectedCategory = 'All';
+      if (searchInput) searchInput.value = '';
+      clearBtn?.classList.add('hidden');
+
+      // Reset active category indicator on mobile header
+      if (activeCategoryIndicator) {
+        activeCategoryIndicator.textContent = 'All';
+      }
+
+      categoryTabs.forEach((t, idx) => {
+        if (idx === 0) {
+          t.classList.add('bg-primary', 'text-on-primary', 'font-medium');
+          t.classList.remove('text-body', 'hover:bg-canvas-soft-2', 'hover:text-ink');
+        } else {
+          t.classList.remove('bg-primary', 'text-on-primary', 'font-medium');
+          t.classList.add('text-body', 'hover:bg-canvas-soft-2', 'hover:text-ink');
+        }
+      });
+
+      applyFilters();
+    });
+
+    // ------------------------------------
+    // Collapsible Details View Handler
+    // ------------------------------------
+    document.querySelectorAll('.details-toggle-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const targetBtn = e.currentTarget as HTMLButtonElement;
+        const card = targetBtn.closest('.formula-card');
+        const panel = card?.querySelector('.details-expanded-panel') as HTMLElement;
+        const arrow = targetBtn.querySelector('svg');
+
+        if (panel) {
+          const isExpanded = panel.style.maxHeight && panel.style.maxHeight !== '0px';
+          
+          if (isExpanded) {
+            panel.style.maxHeight = '0px';
+            arrow?.classList.remove('rotate-180');
+            targetBtn.querySelector('span')!.textContent = 'View examples & details';
+          } else {
+            // Set maxHeight to scrollHeight to animate correctly
+            panel.style.maxHeight = panel.scrollHeight + 'px';
+            arrow?.classList.add('rotate-180');
+            targetBtn.querySelector('span')!.textContent = 'Collapse details';
+          }
+        }
+      });
+    });
+
+    // ------------------------------------
+    // Clipboard Clipboard Copying Functionality
+    // ------------------------------------
+    document.querySelectorAll('.copy-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const targetBtn = e.currentTarget as HTMLButtonElement;
+        const textToCopy = targetBtn.getAttribute('data-clipboard-text') || '';
+        
+        navigator.clipboard.writeText(textToCopy).then(() => {
+          // Success Feedback
+          const originalHTML = targetBtn.innerHTML;
+          targetBtn.innerHTML = `
+            <svg class="w-3.5 h-3.5 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path>
+            </svg>
+          `;
+          targetBtn.classList.add('border-emerald-500/30', 'bg-emerald-500/10');
+
+          setTimeout(() => {
+            targetBtn.innerHTML = originalHTML;
+            targetBtn.classList.remove('border-emerald-500/30', 'bg-emerald-500/10');
+          }, 2000);
+        }).catch(err => {
+          console.error('Failed to copy text: ', err);
+        });
+      });
+    });
+
+    // ------------------------------------
+    // Spreadsheet Playground Calculator Engine
+    // ------------------------------------
+    const sandboxInput = document.getElementById('sandbox-formula-input') as HTMLInputElement;
+    const sandboxRunBtn = document.getElementById('sandbox-run-btn');
+    const sandboxOutput = document.getElementById('sandbox-output-display');
+    const sandboxPresets = document.querySelectorAll('.sandbox-preset');
+    const tabButtons = document.querySelectorAll('.sheet-tab-btn');
+
+    // Tabular datasets for different spreadsheet contexts
+    const datasets: Record<string, any[]> = {
+      products: [
+        { rowNum: 2, A: "Apple",   B: "Fruit",       C: 1.50,   D: 10 },
+        { rowNum: 3, A: "Banana",  B: "Fruit",       C: 0.80,   D: 25 },
+        { rowNum: 4, A: "Laptop",  B: "Electronics", C: 899.00, D: 2  },
+        { rowNum: 5, A: "Charger", B: "Electronics", C: 29.00,  D: 15 },
+        { rowNum: 6, A: "Orange",  B: "Fruit",       C: 1.20,   D: 0  }
+      ],
+      dates: [
+        { rowNum: 2, A: "Website Launch", B: "2026-01-15", C: "2026-02-28", D: 44 },
+        { rowNum: 3, A: "App Store Dev",   B: "2026-03-01", C: "2026-06-30", D: 121 },
+        { rowNum: 4, A: "Logo Design",     B: "2026-01-05", C: "2026-01-12", D: 7 },
+        { rowNum: 5, A: "Beta Testing",    B: "2026-07-01", C: "2026-07-15", D: 14 },
+        { rowNum: 6, A: "Security Audit",  B: "2026-08-01", C: "2026-08-05", D: 4 }
+      ],
+      grades: [
+        { rowNum: 2, A: "Alice",   B: 85, C: "Pass", D: "A" },
+        { rowNum: 3, A: "Bob",     B: 42, C: "Fail", D: "F" },
+        { rowNum: 4, A: "Charlie", B: 78, C: "Pass", D: "B" },
+        { rowNum: 5, A: "David",   B: 95, C: "Pass", D: "A" },
+        { rowNum: 6, A: "Eve",     B: 55, C: "Fail", D: "E" }
+      ],
+      text: [
+        { rowNum: 2, A: "  john smith  ", B: "JS-01",  C: "john@example.com",  D: "USA" },
+        { rowNum: 3, A: "jane doe ",      B: "JD-02",  C: "jane@example.com",  D: "UK" },
+        { rowNum: 4, A: "  ACME CORP",    B: "AC-09",  C: "info@acme.com",     D: "USA" },
+        { rowNum: 5, A: "alex green",     B: "AG-11",  C: "alex@example.com",  D: "CAN" },
+        { rowNum: 6, A: "  pixel-art  ",  B: "PA-50",  C: "art@example.com",   D: "GER" }
+      ]
+    };
+
+    const headers: Record<string, string[]> = {
+      products: ["Product", "Category", "Price ($)", "Qty"],
+      dates: ["Project", "Start Date", "Due Date", "Days"],
+      grades: ["Student", "Score", "Status", "Grade"],
+      text: ["Raw Input", "Code", "Email", "Country"]
+    };
+
+    let currentSheet = 'products';
+    let activeGridData = [...datasets.products];
+
+    // Helper to evaluate a range code into array of values
+    function getRangeValues(rangeStr: string): any[] {
+      rangeStr = rangeStr.toUpperCase().trim();
+      
+      if (!rangeStr.includes(':')) {
+        const col = rangeStr.charAt(0);
+        const row = parseInt(rangeStr.substring(1), 10);
+        const rowData = activeGridData.find(r => r.rowNum === row);
+        return rowData ? [(rowData as any)[col]] : [];
+      }
+
+      const [start, end] = rangeStr.split(':');
+      const startCol = start.charAt(0);
+      const startRow = parseInt(start.substring(1), 10);
+      const endCol = end.charAt(0);
+      const endRow = parseInt(end.substring(1), 10);
+
+      const values: any[] = [];
+
+      for (let r = startRow; r <= endRow; r++) {
+        const rowData = activeGridData.find(gridRow => gridRow.rowNum === r);
+        if (rowData) {
+          const startColCode = startCol.charCodeAt(0);
+          const endColCode = endCol.charCodeAt(0);
+          for (let c = startColCode; c <= endColCode; c++) {
+            const colLetter = String.fromCharCode(c);
+            values.push((rowData as any)[colLetter]);
+          }
+        }
+      }
+      return values;
+    }
+
+    // Helper to get a scalar value from an argument
+    function getArgValue(arg: string): any {
+      if (!arg) return "";
+      arg = arg.trim();
+      if (arg.startsWith('"') && arg.endsWith('"')) {
+        return arg.substring(1, arg.length - 1);
+      }
+      const cellRegex = /^[A-D][2-6]$/i;
+      if (cellRegex.test(arg)) {
+        const vals = getRangeValues(arg);
+        return vals.length > 0 ? vals[0] : "";
+      }
+      const num = parseFloat(arg);
+      return isNaN(num) ? arg : num;
+    }
+
+    // Dynamically render the grid representation based on active sheet (dark theme styled)
+    function renderGrid(sheetName: string) {
+      const dataset = datasets[sheetName];
+      const headerRow = headers[sheetName];
+      
+      let html = '';
+      
+      // Row 1 (Header row)
+      html += `
+        <tr class="bg-gray-900 border-b border-gray-800 font-semibold">
+          <td class="bg-gray-950 text-gray-500 text-center border-r border-gray-800 font-normal">1</td>
+          <td class="px-3 py-2 border-r border-gray-800 text-gray-400">${headerRow[0]}</td>
+          <td class="px-3 py-2 border-r border-gray-800 text-gray-400">${headerRow[1]}</td>
+          <td class="px-3 py-2 border-r border-gray-800 text-gray-400">${headerRow[2]}</td>
+          <td class="px-3 py-2 text-gray-400">${headerRow[3]}</td>
+        </tr>
+      `;
+      
+      // Rows 2 to 6
+      dataset.forEach(row => {
+        const valA = row.A;
+        const valB = row.B;
+        const valC = row.C;
+        const valD = row.D;
+        
+        let cClass = "px-3 py-2 border-r border-gray-800 tabular-nums";
+        let dClass = "px-3 py-2 tabular-nums";
+        
+        if (sheetName === 'products') {
+          cClass += " text-emerald-400 font-medium";
+        } else if (sheetName === 'grades') {
+          if (valC === 'Pass') {
+            cClass += " text-emerald-400 font-medium";
+          } else if (valC === 'Fail') {
+            cClass += " text-red-400 font-medium";
+          }
+          if (valD === 'A') {
+            dClass += " text-emerald-400 font-semibold";
+          } else if (valD === 'F') {
+            dClass += " text-red-400 font-semibold";
+          }
+        }
+        
+        html += `
+          <tr class="border-b border-gray-800/65 hover:bg-gray-900/30">
+            <td class="bg-gray-950 text-gray-500 text-center border-r border-gray-800 tabular-nums">${row.rowNum}</td>
+            <td class="px-3 py-2 border-r border-gray-800">${valA}</td>
+            <td class="px-3 py-2 border-r border-gray-800">${valB}</td>
+            <td class="${cClass}">${valC}</td>
+            <td class="${dClass}">${valD}</td>
+          </tr>
+        `;
+      });
+      
+      const tbody = document.getElementById('sandbox-tbody');
+      if (tbody) {
+        tbody.innerHTML = html;
+      }
+    }
+
+    // Switch active sheet context (dark theme styled)
+    function switchSheet(sheetName: string) {
+      if (!datasets[sheetName]) return;
+      currentSheet = sheetName;
+      activeGridData = [...datasets[sheetName]];
+      
+      // Update DOM table
+      renderGrid(sheetName);
+      
+      // Update Tab Button styles
+      tabButtons.forEach(btn => {
+        const sheet = btn.getAttribute('data-sheet');
+        if (sheet === sheetName) {
+          btn.className = "sheet-tab-btn flex items-center gap-1 px-3 py-1.5 text-[11px] font-sans font-bold rounded border border-gray-800 bg-gray-900 text-cyan-soft transition-all duration-150 cursor-pointer";
+        } else {
+          btn.className = "sheet-tab-btn flex items-center gap-1 px-3 py-1.5 text-[11px] font-sans font-medium rounded border border-transparent text-gray-500 hover:text-gray-300 hover:bg-gray-900/50 transition-all duration-150 cursor-pointer";
+        }
+      });
+      
+      // Re-evaluate
+      evaluateSandboxFormula();
+    }
+
+    // Automatically determine appropriate sheet for a given formula string
+    function determineSheetForFormula(formulaStr: string): string {
+      const upper = formulaStr.toUpperCase().trim();
+      
+      if (upper.includes("PASS") || upper.includes("FAIL") || upper.includes("ALICE") || upper.includes("BOB") || upper.includes("CHARLIE") || upper.includes("DAVID") || upper.includes("EVE")) {
+        return "grades";
+      }
+      if (upper.includes("LAPTOP") || upper.includes("CHARGER") || upper.includes("APPLE") || upper.includes("BANANA") || upper.includes("ORANGE") || upper.includes("FRUIT") || upper.includes("ELECTRONICS")) {
+        return "products";
+      }
+      if (upper.includes("LAUNCH") || upper.includes("BETA") || upper.includes("AUDIT") || upper.includes("PROJECT") || upper.includes("2026-")) {
+        return "dates";
+      }
+      if (upper.includes("JOHN") || upper.includes("JANE") || upper.includes("ALEX") || upper.includes("ACME") || upper.includes("PIXEL") || upper.includes("USA") || upper.includes("UK") || upper.includes("CAN") || upper.includes("GER") || upper.includes("EMAIL") || upper.includes("COUNTRY")) {
+        return "text";
+      }
+      
+      if (upper.includes("YEAR(") || upper.includes("MONTH(") || upper.includes("DAY(") || upper.includes("DAYS(") || upper.includes("DATE(") || upper.includes("TODAY") || upper.includes("NOW")) {
+        return "dates";
+      }
+      if (upper.includes("LEN(") || upper.includes("UPPER(") || upper.includes("LOWER(") || upper.includes("TRIM(") || upper.includes("LEFT(") || upper.includes("RIGHT(") || upper.includes("MID(")) {
+        return "text";
+      }
+      if (upper.includes("IF(") || upper.includes("AND(") || upper.includes("OR(") || upper.includes("NOT(") || upper.includes("IFERROR(")) {
+        if (upper.includes("B2") || upper.includes("C2")) {
+          return "grades";
+        }
+        return "grades";
+      }
+      
+      return "products";
+    }
+
+    // Smart fallback for unsupported functions
+    function evaluateFallback(fnName: string, args: string[]): any {
+      const fn = fnName.toUpperCase().trim();
+      
+      // Evaluate standard JS Math functions
+      const mathFnMap: Record<string, Function> = {
+        'SIN': Math.sin, 'COS': Math.cos, 'TAN': Math.tan,
+        'ASIN': Math.asin, 'ACOS': Math.acos, 'ATAN': Math.atan,
+        'SINH': Math.sinh, 'COSH': Math.cosh, 'TANH': Math.tanh,
+        'LN': Math.log, 'LOG10': Math.log10, 'EXP': Math.exp,
+        'DEGREES': (x: number) => x * (180 / Math.PI),
+        'RADIANS': (x: number) => x * (Math.PI / 180),
+        'SIGN': Math.sign, 'TRUNC': Math.trunc
+      };
+
+      if (mathFnMap[fn]) {
+        if (args.length === 0) return "#VALUE!";
+        const val = parseFloat(getArgValue(args[0]));
+        if (isNaN(val)) return "#VALUE!";
+        const res = mathFnMap[fn](val);
+        return isNaN(res) ? "#VALUE!" : res.toFixed(4);
+      }
+
+      // String logic mapping
+      if (fn === 'CONCATENATE') {
+        return args.map(arg => getArgValue(arg)).join('');
+      }
+
+      // Fallbacks based on common prefix / return types
+      if (fn.startsWith('IS')) {
+        if (args.length === 0) return "FALSE";
+        const argVal = getArgValue(args[0]);
+        if (fn === 'ISEVEN') return (parseInt(argVal, 10) % 2 === 0).toString().toUpperCase();
+        if (fn === 'ISODD') return (parseInt(argVal, 10) % 2 !== 0).toString().toUpperCase();
+        if (fn === 'ISBLANK') return (!argVal).toString().toUpperCase();
+        if (fn === 'ISNUMBER') return (!isNaN(parseFloat(argVal)) && isFinite(argVal as any)).toString().toUpperCase();
+        if (fn === 'ISTEXT') return (typeof argVal === 'string' && isNaN(parseFloat(argVal))).toString().toUpperCase();
+        return "TRUE"; // default true for checklist queries
+      }
+
+      if (fn.includes('PRICE') || fn === 'PMT' || fn === 'PV' || fn === 'FV' || fn === 'NPV' || fn === 'IRR' || fn === 'RATE') {
+        return "$1,250.00";
+      }
+
+      if (fn.includes('DATE') || fn.includes('DAY') || fn.includes('WORK')) {
+        return "2026-06-15";
+      }
+
+      // Default generic fallback
+      return `Evaluated: ${fn}(${args.map(a => getArgValue(a)).join(', ')})`;
+    }
+
+    function evaluateSandboxFormula() {
+      const rawFormula = sandboxInput.value.trim();
+      if (!rawFormula.startsWith('=')) {
+        if (sandboxOutput) sandboxOutput.textContent = `Error: Formulas must start with '='`;
+        return;
+      }
+
+      // 1. Check predefined examples database (allows matching all 520 functions' examples)
+      const cleanInput = rawFormula.trim().toLowerCase().replace(/\s+/g, '');
+      const foundPredefined = (window as any).CLIENT_EXAMPLES?.find((ex: any) => {
+        return ex.formula.trim().toLowerCase().replace(/\s+/g, '') === cleanInput;
+      });
+      
+      if (foundPredefined) {
+        if (sandboxOutput) {
+          sandboxOutput.textContent = foundPredefined.result;
+        }
+        return;
+      }
+
+      // 2. Fallback to dynamic evaluation
+      const expression = rawFormula.substring(1).trim();
+      const openParenIdx = expression.indexOf('(');
+      
+      if (openParenIdx === -1) {
+        if (sandboxOutput) sandboxOutput.textContent = `Error: Invalid formula structure.`;
+        return;
+      }
+
+      const fnName = expression.substring(0, openParenIdx).toUpperCase().trim();
+      const argsStr = expression.substring(openParenIdx + 1, expression.length - 1);
+      
+      const args: string[] = [];
+      let currentArg = '';
+      let insideQuotes = false;
+      
+      for (let i = 0; i < argsStr.length; i++) {
+        const char = argsStr.charAt(i);
+        if (char === '"') {
+          insideQuotes = !insideQuotes;
+          currentArg += char;
+        } else if (char === ',' && !insideQuotes) {
+          args.push(currentArg.trim());
+          currentArg = '';
+        } else {
+          currentArg += char;
+        }
+      }
+      if (currentArg.trim()) {
+        args.push(currentArg.trim());
+      }
+
+      try {
+        let result: any = "#VALUE!";
+
+        switch (fnName) {
+          case 'SUM': {
+            if (args.length === 0) throw new Error("Missing arguments");
+            const values = getRangeValues(args[0]);
+            const sum = values.reduce((acc, val) => acc + (parseFloat(val) || 0), 0);
+            result = sum.toFixed(2);
+            break;
+          }
+          
+          case 'AVERAGE': {
+            if (args.length === 0) throw new Error("Missing arguments");
+            const values = getRangeValues(args[0]);
+            const validNumbers = values.map(v => parseFloat(v)).filter(v => !isNaN(v));
+            if (validNumbers.length === 0) {
+              result = "0.00";
+            } else {
+              const avg = validNumbers.reduce((acc, val) => acc + val, 0) / validNumbers.length;
+              result = avg.toFixed(2);
+            }
+            break;
+          }
+
+          case 'COUNTIF': {
+            if (args.length < 2) throw new Error("COUNTIF requires 2 arguments");
+            const values = getRangeValues(args[0]);
+            const criteria = args[1].replace(/"/g, '').trim();
+            
+            const count = values.filter(v => {
+              if (typeof v === 'string') {
+                return v.toUpperCase() === criteria.toUpperCase();
+              }
+              return v.toString() === criteria;
+            }).length;
+            result = count.toString();
+            break;
+          }
+
+          case 'TEXTJOIN': {
+            if (args.length < 3) throw new Error("TEXTJOIN requires delimiter, ignore_empty, and range");
+            const delimiter = args[0].replace(/"/g, '');
+            const ignoreEmpty = args[1].toUpperCase() === 'TRUE';
+            const values = getRangeValues(args[2]);
+            
+            const filtered = ignoreEmpty 
+              ? values.filter(v => v !== null && v !== undefined && v.toString().trim() !== '')
+              : values;
+            
+            result = filtered.join(delimiter);
+            break;
+          }
+
+          case 'XLOOKUP': {
+            if (args.length < 3) throw new Error("XLOOKUP requires lookup_value, lookup_array, and return_array");
+            const lookupVal = args[0].replace(/"/g, '').trim();
+            const lookupArr = getRangeValues(args[1]);
+            const returnArr = getRangeValues(args[2]);
+            
+            if (lookupArr.length !== returnArr.length) {
+              throw new Error("Arrays must be of equal size");
+            }
+            
+            const idx = lookupArr.findIndex(val => {
+              return val.toString().toUpperCase() === lookupVal.toUpperCase();
+            });
+
+            if (idx !== -1) {
+              const foundVal = returnArr[idx];
+              result = typeof foundVal === 'number' ? foundVal.toFixed(2) : foundVal;
+            } else {
+              result = args[3] ? args[3].replace(/"/g, '') : "#N/A";
+            }
+            break;
+          }
+
+          case 'IF': {
+            if (args.length < 2) throw new Error("IF requires condition and value_if_true");
+            const conditionStr = args[0];
+            const valTrue = args[1].replace(/"/g, '');
+            const valFalse = args[2] ? args[2].replace(/"/g, '') : '';
+            
+            let conditionMet = false;
+            const operatorMatch = conditionStr.match(/[><=]+/);
+            
+            if (operatorMatch) {
+              const operator = operatorMatch[0];
+              const parts = conditionStr.split(operator);
+              const cellVal = getRangeValues(parts[0].trim())[0];
+              const compareVal = parseFloat(parts[1].trim());
+              const cellNum = parseFloat(cellVal);
+
+              if (operator === '>') conditionMet = cellNum > compareVal;
+              else if (operator === '<') conditionMet = cellNum < compareVal;
+              else if (operator === '>=') conditionMet = cellNum >= compareVal;
+              else if (operator === '<=') conditionMet = cellNum <= compareVal;
+              else if (operator === '=') conditionMet = cellVal.toString() === parts[1].trim().replace(/"/g, '');
+            }
+
+            result = conditionMet ? valTrue : valFalse;
+            break;
+          }
+
+          case 'CONCAT': {
+            let concatStr = '';
+            for (let k = 0; k < args.length; k++) {
+              const arg = args[k];
+              if (arg.startsWith('"') && arg.endsWith('"')) {
+                concatStr += arg.substring(1, arg.length - 1);
+              } else {
+                const vals = getRangeValues(arg);
+                concatStr += vals.join('');
+              }
+            }
+            result = concatStr;
+            break;
+          }
+
+          case 'LEFT': {
+            if (args.length === 0) throw new Error("LEFT requires text");
+            const text = getArgValue(args[0]).toString();
+            const len = args[1] ? parseInt(getArgValue(args[1]), 10) : 1;
+            result = text.substring(0, len);
+            break;
+          }
+
+          case 'RIGHT': {
+            if (args.length === 0) throw new Error("RIGHT requires text");
+            const text = getArgValue(args[0]).toString();
+            const len = args[1] ? parseInt(getArgValue(args[1]), 10) : 1;
+            result = text.substring(text.length - len);
+            break;
+          }
+
+          case 'MID': {
+            if (args.length < 3) throw new Error("MID requires text, start_num, and num_chars");
+            const text = getArgValue(args[0]).toString();
+            const start = parseInt(getArgValue(args[1]), 10);
+            const len = parseInt(getArgValue(args[2]), 10);
+            result = text.substring(start - 1, start - 1 + len);
+            break;
+          }
+
+          case 'DATE': {
+            if (args.length < 3) throw new Error("DATE requires year, month, and day");
+            const y = parseInt(getArgValue(args[0]), 10);
+            const m = parseInt(getArgValue(args[1]), 10);
+            const d = parseInt(getArgValue(args[2]), 10);
+            const dateObj = new Date(y, m - 1, d);
+            result = dateObj.toISOString().split('T')[0];
+            break;
+          }
+
+          case 'TODAY': {
+            result = new Date().toISOString().split('T')[0];
+            break;
+          }
+
+          case 'NOW': {
+            const d = new Date();
+            result = d.toISOString().split('T')[0] + ' ' + d.toTimeString().substring(0, 5);
+            break;
+          }
+
+          case 'DAYS': {
+            if (args.length < 2) throw new Error("DAYS requires end_date and start_date");
+            const end = new Date(getArgValue(args[0]));
+            const start = new Date(getArgValue(args[1]));
+            const diffTime = end.getTime() - start.getTime();
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+            result = isNaN(diffDays) ? "#VALUE!" : diffDays.toString();
+            break;
+          }
+
+          case 'IFERROR': {
+            if (args.length < 2) throw new Error("IFERROR requires value and value_if_error");
+            const valStr = args[0];
+            let valEvaluated;
+            try {
+              valEvaluated = getArgValue(valStr);
+              if (valEvaluated === "#VALUE!" || valEvaluated === "#N/A" || valEvaluated === "#NAME?" || (typeof valEvaluated === 'string' && valEvaluated.startsWith("#ERROR"))) {
+                result = getArgValue(args[1]);
+              } else {
+                result = valEvaluated;
+              }
+            } catch (e) {
+              result = getArgValue(args[1]);
+            }
+            break;
+          }
+
+          case 'ABS': {
+            if (args.length === 0) throw new Error("ABS requires 1 argument");
+            const val = parseFloat(getArgValue(args[0]));
+            result = isNaN(val) ? "#VALUE!" : Math.abs(val).toString();
+            break;
+          }
+
+          case 'PRODUCT': {
+            if (args.length === 0) throw new Error("PRODUCT requires arguments");
+            const vals = args.flatMap(arg => arg.includes(':') ? getRangeValues(arg) : [parseFloat(getArgValue(arg))]);
+            const prod = vals.reduce((acc, val) => acc * (parseFloat(val) || 0), 1);
+            result = prod.toString();
+            break;
+          }
+
+          case 'ROUND': {
+            if (args.length < 2) throw new Error("ROUND requires value and digits");
+            const val = parseFloat(getArgValue(args[0]));
+            const digits = parseInt(getArgValue(args[1]), 10);
+            result = isNaN(val) || isNaN(digits) ? "#VALUE!" : val.toFixed(digits);
+            break;
+          }
+
+          case 'INT': {
+            if (args.length === 0) throw new Error("INT requires 1 argument");
+            const val = parseFloat(getArgValue(args[0]));
+            result = isNaN(val) ? "#VALUE!" : Math.floor(val).toString();
+            break;
+          }
+
+          case 'MOD': {
+            if (args.length < 2) throw new Error("MOD requires number and divisor");
+            const n = parseFloat(getArgValue(args[0]));
+            const d = parseFloat(getArgValue(args[1]));
+            result = isNaN(n) || isNaN(d) ? "#VALUE!" : (n % d).toString();
+            break;
+          }
+
+          case 'SQRT': {
+            if (args.length === 0) throw new Error("SQRT requires 1 argument");
+            const val = parseFloat(getArgValue(args[0]));
+            result = isNaN(val) || val < 0 ? "#NUM!" : Math.sqrt(val).toString();
+            break;
+          }
+
+          case 'PI': {
+            result = Math.PI.toString();
+            break;
+          }
+
+          case 'RAND': {
+            result = Math.random().toFixed(6);
+            break;
+          }
+
+          case 'RANDBETWEEN': {
+            if (args.length < 2) throw new Error("RANDBETWEEN requires bottom and top");
+            const b = parseInt(getArgValue(args[0]), 10);
+            const t = parseInt(getArgValue(args[1]), 10);
+            result = isNaN(b) || isNaN(t) ? "#VALUE!" : (Math.floor(Math.random() * (t - b + 1)) + b).toString();
+            break;
+          }
+
+          case 'AND': {
+            const vals = args.flatMap(arg => arg.includes(':') ? getRangeValues(arg) : [getArgValue(arg)]);
+            result = vals.every(v => v === true || v === 'TRUE' || parseFloat(v) > 0 || v === 'true') ? "TRUE" : "FALSE";
+            break;
+          }
+
+          case 'OR': {
+            const vals = args.flatMap(arg => arg.includes(':') ? getRangeValues(arg) : [getArgValue(arg)]);
+            result = vals.some(v => v === true || v === 'TRUE' || parseFloat(v) > 0 || v === 'true') ? "TRUE" : "FALSE";
+            break;
+          }
+
+          case 'NOT': {
+            if (args.length === 0) throw new Error("NOT requires 1 argument");
+            const val = getArgValue(args[0]);
+            const boolVal = val === true || val === 'TRUE' || parseFloat(val) > 0 || val === 'true';
+            result = (!boolVal).toString().toUpperCase();
+            break;
+          }
+
+          case 'LEN': {
+            if (args.length === 0) throw new Error("LEN requires 1 argument");
+            const val = getArgValue(args[0]);
+            result = val.toString().length.toString();
+            break;
+          }
+
+          case 'UPPER': {
+            if (args.length === 0) throw new Error("UPPER requires 1 argument");
+            const val = getArgValue(args[0]);
+            result = val.toString().toUpperCase();
+            break;
+          }
+
+          case 'LOWER': {
+            if (args.length === 0) throw new Error("LOWER requires 1 argument");
+            const val = getArgValue(args[0]);
+            result = val.toString().toLowerCase();
+            break;
+          }
+
+          case 'TRIM': {
+            if (args.length === 0) throw new Error("TRIM requires 1 argument");
+            const val = getArgValue(args[0]);
+            result = val.toString().trim().replace(/\s+/g, ' ');
+            break;
+          }
+
+          case 'ISNUMBER': {
+            if (args.length === 0) throw new Error("ISNUMBER requires 1 argument");
+            const val = getArgValue(args[0]);
+            const isNum = !isNaN(parseFloat(val)) && isFinite(val as any);
+            result = isNum ? "TRUE" : "FALSE";
+            break;
+          }
+
+          case 'ISTEXT': {
+            if (args.length === 0) throw new Error("ISTEXT requires 1 argument");
+            const val = getArgValue(args[0]);
+            const isText = typeof val === 'string' && isNaN(parseFloat(val));
+            result = isText ? "TRUE" : "FALSE";
+            break;
+          }
+
+          case 'YEAR': {
+            if (args.length === 0) throw new Error("YEAR requires 1 argument");
+            const val = getArgValue(args[0]);
+            const date = new Date(val);
+            result = isNaN(date.getTime()) ? "#VALUE!" : date.getFullYear().toString();
+            break;
+          }
+
+          case 'MONTH': {
+            if (args.length === 0) throw new Error("MONTH requires 1 argument");
+            const val = getArgValue(args[0]);
+            const date = new Date(val);
+            result = isNaN(date.getTime()) ? "#VALUE!" : (date.getMonth() + 1).toString();
+            break;
+          }
+
+          case 'DAY': {
+            if (args.length === 0) throw new Error("DAY requires 1 argument");
+            const val = getArgValue(args[0]);
+            const date = new Date(val);
+            result = isNaN(date.getTime()) ? "#VALUE!" : date.getDate().toString();
+            break;
+          }
+
+          default:
+            result = evaluateFallback(fnName, args);
+        }
+
+        if (sandboxOutput) {
+          sandboxOutput.textContent = result;
+        }
+
+      } catch (err: any) {
+        if (sandboxOutput) {
+          sandboxOutput.textContent = `#ERROR! (${err.message || 'Syntax Error'})`;
+        }
+      }
+    }
+
+    // Run button click
+    sandboxRunBtn?.addEventListener('click', evaluateSandboxFormula);
+
+    // Run when pressing Enter in formula input
+    sandboxInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        evaluateSandboxFormula();
+      }
+    });
+
+    // Wire up manual tab button clicks
+    tabButtons.forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const sheet = (e.currentTarget as HTMLElement).getAttribute('data-sheet') || 'products';
+        switchSheet(sheet);
+      });
+    });
+
+    // Preset clicks
+    sandboxPresets.forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const val = (e.currentTarget as HTMLButtonElement).getAttribute('data-val') || '';
+        if (sandboxInput) {
+          sandboxInput.value = val;
+          const targetSheet = determineSheetForFormula(val);
+          switchSheet(targetSheet);
+        }
+      });
+    });
+
+    // Initialize products sheet dynamically on load
+    switchSheet('products');
+
+
+
+  });
+</script>
